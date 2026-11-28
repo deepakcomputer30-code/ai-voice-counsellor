@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Riya · AI Voice Counsellor</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0b1026;
+    --panel: rgba(255,255,255,0.05);
+    --line: rgba(255,255,255,0.10);
+    --text: #eef1ff;
+    --muted: #96a0c8;
+    --cyan: #4fd8ff;
+    --violet: #8b7bff;
+    --amber: #ffb547;
+    --red: #ff5d6c;
+    --green: #3ddc97;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(900px 500px at 15% 10%, rgba(139,123,255,0.22), transparent 60%),
+      radial-gradient(800px 500px at 90% 90%, rgba(79,216,255,0.16), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .topbar {
+    width: 100%; max-width: 1080px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .brand { font-weight: 800; font-size: 18px; letter-spacing: 0.2px; }
+  .brand span { color: var(--cyan); }
+  .live-pill {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--panel);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live-pill.on { color: var(--text); }
+  .live-pill.on .dot { background: var(--red); animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  .layout {
+    width: 100%; max-width: 1080px; flex: 1;
+    display: grid; grid-template-columns: 380px 1fr; gap: 20px;
+    min-height: 0;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    backdrop-filter: blur(14px);
+  }
+
+  /* ---------- Agent panel ---------- */
+  .agent { padding: 28px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .stage { position: relative; width: 210px; height: 210px; margin: 6px 0 18px; display: grid; place-items: center; }
+  .ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1.5px solid var(--cyan); opacity: 0;
+  }
+  .orb {
+    width: 124px; height: 124px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #c9f3ff 0%, var(--cyan) 28%, var(--violet) 70%, #4a3fb8 100%);
+    box-shadow: 0 0 60px rgba(79,216,255,0.35), inset 0 -10px 30px rgba(0,0,0,0.25);
+    display: grid; place-items: center;
+    font-size: 44px; font-weight: 800; color: rgba(11,16,38,0.78);
+    transform: scale(var(--s, 1));
+    transition: transform 0.08s linear, filter 0.4s;
+    filter: saturate(0.55) brightness(0.8);
+  }
+  .stage.listening .orb, .stage.speaking .orb { filter: none; }
+  .stage.listening .ring { animation: ripple 2.8s infinite; }
+  .stage.listening .ring:nth-child(2) { animation-delay: 1.4s; }
+  .stage.speaking .ring { border-color: var(--violet); animation: ripple 1.5s infinite; }
+  .stage.speaking .ring:nth-child(2) { animation-delay: 0.75s; }
+  @keyframes ripple { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(1.05); opacity: 0; } }
+
+  .name { font-size: 22px; font-weight: 800; }
+  .role { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .state { margin-top: 14px; font-size: 14px; font-weight: 700; min-height: 22px; color: var(--muted); }
+  .state.listening { color: var(--green); }
+  .state.speaking { color: var(--violet); }
+  .state.connecting { color: var(--amber); }
+  .timer { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 6px 0 14px; letter-spacing: 1px; }
+
+  .wave { display: flex; align-items: center; justify-content: center; gap: 4px; height: 52px; width: 100%; }
+  .wave i {
+    display: block; width: 4px; height: 6px; border-radius: 3px;
+    background: linear-gradient(var(--cyan), var(--violet));
+  }
+
+  .controls { display: flex; gap: 14px; margin-top: 22px; align-items: center; }
+  .btn {
+    border: none; cursor: pointer; font: inherit; font-weight: 700; color: #fff;
+    border-radius: 999px; height: 54px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform 0.15s, opacity 0.2s, background 0.2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn svg { width: 22px; height: 22px; fill: currentColor; }
+  #start { background: var(--green); color: #06251a; padding: 0 28px; }
+  #end { background: var(--red); width: 54px; display: none; }
+  #mute { background: rgba(255,255,255,0.12); width: 54px; display: none; }
+  #mute.muted { background: var(--amber); color: #3a2500; }
+  .in-call #start { display: none; }
+  .in-call #end, .in-call #mute { display: flex; }
+
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 18px; line-height: 1.5; }
+
+  /* ---------- Transcript panel ---------- */
+  .transcript { display: flex; flex-direction: column; min-height: 520px; max-height: calc(100vh - 130px); }
+  .t-head { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .t-head b { font-size: 16px; }
+  .t-head small { color: var(--muted); }
+  #chat { flex: 1; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  #chat::-webkit-scrollbar { width: 8px; }
+  #chat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 8px; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 300px; line-height: 1.6; }
+  .empty b { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
+  .msg { max-width: 78%; display: flex; flex-direction: column; gap: 4px; }
+  .msg .who { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .msg .body { padding: 11px 15px; border-radius: 16px; line-height: 1.5; font-size: 15px; }
+  .msg.assistant { align-self: flex-start; }
+  .msg.assistant .body { background: rgba(255,255,255,0.08); border-top-left-radius: 4px; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.user .body { background: linear-gradient(135deg, #3f7bff, var(--violet)); border-top-right-radius: 4px; }
+  .msg.live .body { opacity: 0.6; font-style: italic; }
+  .sys { align-self: center; font-size: 12.5px; color: var(--muted); padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; }
+  .sys.err { color: var(--red); border-color: rgba(255,93,108,0.4); }
+
+  @media (max-width: 860px) {
+    body { padding: 14px; }
+    .layout { grid-template-columns: 1fr; }
+    .transcript { min-height: 360px; max-height: 60vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring, .live-pill .dot { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">TechPath <span>Academy</span></div>
+    <div class="live-pill" id="pill"><span class="dot"></span><span id="pillText">Ready</span></div>
+  </div>
+
+  <main class="layout">
+    <section class="card agent" id="agentCard">
+      <div class="stage" id="stage">
+        <div class="ring"></div><div class="ring"></div>
+        <div class="orb" id="orb">R</div>
+      </div>
+      <div class="name">Riya</div>
+      <div class="role">Course advisor and appointment assistant</div>
+      <div class="state" id="state">Tap the green button to talk</div>
+      <div class="timer" id="timer">00:00</div>
+      <div class="wave" id="wave"></div>
+
+      <div class="controls">
+        <button class="btn" id="start">
+          <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>
+          Talk to Riya
+        </button>
+        <button class="btn" id="mute" title="Mute microphone" aria-label="Mute microphone">
+          <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>
+        </button>
+        <button class="btn" id="end" title="End call" aria-label="End call">
+          <svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>
+        </button>
+      </div>
+      <p class="hint">Ask about courses and fees, or book a phone call with a human counsellor. Allow microphone access when your browser asks.</p>
+    </section>
+
+    <section class="card transcript">
+      <div class="t-head"><b>Live transcript</b><small id="count">0 messages</small></div>
+      <div id="chat">
+        <div class="empty" id="empty"><b>No conversation yet</b>Start a call and everything you and Riya say will show up here.</div>
+      </div>
+    </section>
+  </main>
+
+<script type="module">
+  import Vapi from "https://esm.sh/@vapi-ai/web";
+
+  // ====== EDIT THESE TWO LINES ======
+  const PUBLIC_KEY   = "xxxxx-yyyyy";
+  const ASSISTANT_ID = "4cd1f0eb-2e2e-4ebc-b631-5a8864247ccf";
+  // ==================================
+
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage"), orb = $("orb"), stateEl = $("state"), timerEl = $("timer");
+  const chat = $("chat"), pill = $("pill"), pillText = $("pillText"), card = $("agentCard");
+  const startBtn = $("start"), endBtn = $("end"), muteBtn = $("mute");
+
+  const vapi = new Vapi(PUBLIC_KEY);
+
+  // ----- waveform -----
+  const BAR_COUNT = 30;
+  const wave = $("wave");
+  const bars = Array.from({ length: BAR_COUNT }, () => wave.appendChild(document.createElement("i")));
+  let mode = "idle";      // idle | connecting | listening | speaking
+  let level = 0;          // smoothed volume 0..1
+  let rawLevel = 0;
+
+  function frame(t) {
+    const target = mode === "speaking" ? Math.max(rawLevel, 0.25) : mode === "listening" ? 0.08 : 0.02;
+    level += (target - level) * 0.18;
+    bars.forEach((b, i) => {
+      const w = (Math.sin(t / 180 + i * 0.55) + 1) / 2;
+      b.style.height = 6 + level * 46 * (0.35 + 0.65 * w) + "px";
+    });
+    orb.style.setProperty("--s", (1 + level * 0.22).toFixed(3));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ----- state helpers -----
+  const LABELS = {
+    idle: "Tap the green button to talk",
+    connecting: "Connecting…",
+    listening: "Listening to you",
+    speaking: "Riya is speaking",
+  };
+  function setMode(m) {
+    mode = m;
+    stage.className = "stage " + (m === "listening" || m === "speaking" ? m : "");
+    stateEl.className = "state " + m;
+    stateEl.textContent = LABELS[m];
+  }
+
+  let timerId = null, seconds = 0;
+  function startTimer() {
+    seconds = 0; timerEl.textContent = "00:00";
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      seconds++;
+      timerEl.textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+    }, 1000);
+  }
+
+  // ----- transcript -----
+  let lastRole = null, lastBody = null, liveEl = null, msgCount = 0;
+
+  function clearEmpty() { const e = $("empty"); if (e) e.remove(); }
+  function scrollDown() { chat.scrollTop = chat.scrollHeight; }
+  function bubble(role, text, cls = "") {
+    clearEmpty();
+    const wrap = document.createElement("div");
+    wrap.className = `msg ${role} ${cls}`.trim();
+    const who = document.createElement("span"); who.className = "who"; who.textContent = role === "user" ? "You" : "Riya";
+    const body = document.createElement("div"); body.className = "body"; body.textContent = text;
+    wrap.append(who, body); chat.appendChild(wrap);
+    return { wrap, body };
+  }
+  function note(text, err = false) {
+    clearEmpty();
+    const n = document.createElement("div"); n.className = "sys" + (err ? " err" : ""); n.textContent = text;
+    chat.appendChild(n); scrollDown(); lastRole = null; lastBody = null;
+  }
+  function removeLive() { if (liveEl) { liveEl.remove(); liveEl = null; } }
+  function addFinal(role, text) {
+    removeLive();
+    if (role === lastRole && lastBody) { lastBody.textContent += " " + text; }
+    else { lastBody = bubble(role, text).body; lastRole = role; msgCount++; $("count").textContent = msgCount + (msgCount === 1 ? " message" : " messages"); }
+    scrollDown();
+  }
+  function showLive(role, text) {
+    removeLive();
+    liveEl = bubble(role, text + " …", "live").wrap;
+    scrollDown();
+  }
+
+  // ----- buttons -----
+  function resetUI() {
+    clearInterval(timerId);
+    card.classList.remove("in-call");
+    startBtn.disabled = false;
+    muteBtn.classList.remove("muted");
+    pill.classList.remove("on"); pillText.textContent = "Ready";
+    rawLevel = 0; setMode("idle");
+  }
+
+  startBtn.onclick = async () => {
+    lastRole = null; lastBody = null;
+    startBtn.disabled = true;
+    setMode("connecting"); pillText.textContent = "Connecting";
+    try { await vapi.start(ASSISTANT_ID); }
+    catch (e) { console.error(e); note("Could not start the call. Check your public key and assistant ID (press F12 for details).", true); resetUI(); }
+  };
+  endBtn.onclick = () => vapi.stop();
+  muteBtn.onclick = () => {
+    const m = !vapi.isMuted();
+    vapi.setMuted(m);
+    muteBtn.classList.toggle("muted", m);
+    muteBtn.title = m ? "Unmute microphone" : "Mute microphone";
+    note(m ? "Microphone muted" : "Microphone on");
+  };
+
+  // ----- Vapi events -----
+  vapi.on("call-start", () => {
+    card.classList.add("in-call");
+    pill.classList.add("on"); pillText.textContent = "Live call";
+    startTimer(); setMode("listening"); note("Call connected");
+  });
+  vapi.on("call-end", () => { removeLive(); note("Call ended · " + timerEl.textContent); resetUI(); });
+  vapi.on("speech-start", () => setMode("speaking"));
+  vapi.on("speech-end", () => { rawLevel = 0; setMode("listening"); });
+ vapi.on("error", (e) => {
+  console.error("VAPI ERROR:", e);
+  let msg = e?.error?.message || e?.errorMsg || e?.message || JSON.stringify(e);
+  if (typeof msg !== "string") msg = JSON.stringify(msg);
+  note("Error: " + msg, true);
+  resetUI();
+});
+  vapi.on("message", (m) => {
+    if (m.type !== "transcript") return;
+    if (m.transcriptType === "final") addFinal(m.role, m.transcript);
+    else showLive(m.role, m.transcript);
+  });
+</script>
+</body>
+</html>
